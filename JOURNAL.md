@@ -157,7 +157,7 @@ Heres the Layout for the final PCB. Have not reviewed or added silkscreen touchu
 
 ![alt text](Assets/image-14.png)
 
-Also started designing a sleeker cad model designed to hould the PCB, motors, and battery.
+Also started designing a sleeker cad model designed to hold the PCB, motors, and battery.
 I had to do this without having any of the parts on hand so I also had to spend some time looking online for part dimensions. 
 
 ![alt text](Assets/image-15.png)
@@ -188,8 +188,63 @@ Next I need to review the encoder PCB and finally order everything.
 
 # Aug 22: Ordered PCBs and almost finished BOM
 
-I ordered both the main PCB board and encoder PCB in black and red respectivley to lean into the Liquorice theme. Honestly I dont think it will look that good but we will have to see
+I ordered both the main PCB board and encoder PCB in black and red respectivley to lean into the Liquorice theme. Honestly I dont think it will look that good but we will have to see.
 
 ![alt text](Assets/image-18.png)
+
+**Total time spent: 1 hours**
+
+
+# Sep 3: Tragic PCB design fail
+
+I got my hands on both PCBs but there appears to be a problem with the main board.
+
+![alt text](Assets/image-22.png)
+
+The devboard doesnt fit in its spot
+I found out that if i put in the female headers at an angle i can barley fit the board in so thats a super temporary fix that allows me to start testing it.
+
+Side note: I think the black color looks relly sleek and it'll go quite well with the black body.
+
+Im just waiting on the componenets to arrive now and i will begin the first final assembly.
+
+I also worked on the BMI320 driver firmware and ran into a very weired issue with the accel and gyro fusion portion.
+
+There was a significant delay of a few seconds when i tilted the sensor before its actual angle output even updates. I suspect this error to be unrelated to my driver because its the same maths that i used for my MPU6050 driver and it works perfectly. Still not fully ruling out a firmware bug though.
+
+I also continued the design of the CAD chassis. It looks basically the same i just added space for the encoder PCBs and main Board.
+
+
+**Total time spent: 2 hours**
+
+
+# Sep 13: Debugging the PCB
+
+The assembled PCB does not work as expected. When reading BMI320 (IMU) outputs, it returns all default values meaning either the design of the PCB caused the chip to fry/not be connected correctly, or i did a bad job soldering and also fried the chip. I will try swapping out the chip and being more careful.
+
+Note: firmware issues are ruled out because the sensor worked just fine on my breakout board which was tested using the same driver and also a very similar schematic.
+
+Resoldered the chip and saw no difference so no idea wha the issue is
+
+
+**Total time spent: 2 hours**
+
+# Sep 21: Debugging the PCB & CAD updates
+
+
+Tested out the motor driver today and it works perfectly on the first try which is always great to see.
+
+I have no idea what i did, but the BMI320 is now working flawlessly for absolutley no reason. Honestly worried it will just randomly break again tomorrow.
+
+Now i Just need to test the encoders and write a driver.
+
+But I will also first start to work towards 2 state LQR control based on the IMU readings (No encoders yet even though i have them on hand).
+
+**Total time spent: 1 hours**
+
+# Sep 22: Debugging the PCB & CAD updates
+
+Worked on getting the BMI320 driver integrated into the current firmware now that everything it working.
+
 
 **Total time spent: 1 hours**

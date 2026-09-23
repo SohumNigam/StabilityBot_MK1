@@ -1,8 +1,8 @@
-# StabilityBot MK1
+# Liquorice MK1
 
 *Currently in prototype phase*
 
-A self-balancing two-wheeled robot — an inverted pendulum stabilized
+A self-balancing two-wheeled robot. an inverted pendulum stabilized
 by IMU feedback and PID motor control, being built up toward full
 4-state LQR control on a custom PCB.
 
@@ -12,34 +12,46 @@ by IMU feedback and PID motor control, being built up toward full
 ## Why I built this
 
 I wanted a project that went past the usual "balance a robot with a
-PID loop" hobby build — something that let me go deep on control
+PID loop" hobby build. Something that let me go deep on control
 theory (state-space modeling, LQR, Kalman filtering), embedded
-firmware, and PCB design all at once, and end up with a portfolio
-piece that shows that depth rather than just a demo video. The
+firmware, and PCB design all at once. The
 long-term goal is a robot that balances using a full 4-state LQR
-controller (θ, θ̇, x, ẋ) on hardware I designed myself, with a
-classical-vs-learned comparison against a reinforcement learning
-controller down the line.
+controller (θ, θ̇, x, ẋ) on hardware I designed myself.
 
 ## Photos
 
+Early prototype
 ![alt text](Assets/PXL_20260614_190938876.jpg)
 ![alt text](Assets/PXL_20260625_170037840.jpg)
 ![alt text](Assets/image-8.png)
 
+Web interface on mobile. This interface was created with AI as a quick way to validate the behavior I was observing and for much needed live tuning and debugging.
+
+![alt text](Assets/image-19.png)
+
 ## Demo Video
 
-This version used PID to validate the hardware setup and learn about basic control theory. 
+This initial prototype version used PID to validate the hardware setup and learn about basic control theory. 
 
 ![alt text](Assets/video.mp4)
 
-Will implement LQR in the future.
+LQR control testing has not been done yet but videos are soon to come.
 
-## Current Wiring Diagram (Subject to change)
-![alt text](Assets/image-7.png)
+## PCB Schematics
 
-## Future Diagram
-![alt text](Assets/image-16.png)
+
+This is the schematic of the current prototype version. The esp32 interfaces with an MPU6050 for angle readings and L293D for motor control. This vesion is simple a concept validation and more sophisticated hardware is going to be implemented very soon.
+![alt text](Assets/image-21.png)
+
+
+
+Below you can see the polished design for the final version of the robot
+This is the schematic for the main board which connects to motors, encoders and 2s battery.
+![alt text](Assets/image-11.png)
+
+The custom contactles encoder schematic is below. Encoders will be used to track wheel position and allow full 4 state LQR control
+
+![alt text](Assets/image-20.png)
 
 ## Current Features
 
@@ -76,10 +88,10 @@ Will implement LQR in the future.
 ## How to Assemble
 
 <!-- TODO: fill in with real steps once chassis/wiring is finalized -->
-1. 3D print the chassis (files: hardware/cad/step)
-2. Mount motors and wheels using the screws that come with the yellow motors
-3. Wire IMU, motor driver, and battery to the ESP32 per the defined pins in main.c (you will need to look in the motor structs for them)
-4. Secure battery pack and IMU to minimize vibration noise. I used hot glue for this version.
+1. 3D print the chassis in PLA (files: hardware/cad/step)
+2. Mount motors and wheels using M2.5 screws
+3. Wire motors, encoders and battery to the main PCB as according to silkscreen labels
+4. Secure battery pack and PCB to minimize vibration.
 
 ## How to Flash
 
@@ -106,12 +118,8 @@ Full robot rough cost ~$170 + shipping
 
 ## Known Issues
 
-- IMU signal occasionally drops out on the current breadboard
-  prototype — traced to noise from jumper wire connections; largely
-  mitigated with twisted GND pairs and a control-loop delay, but not
-  fully eliminated. Root fix is the move to a soldered BMI320 board
-  and eventually the custom PCB.
-- 4-state LQR not yet running on hardware — pending encoder
+- IMU signal occasionally drops out. Issue was traced to watchdog timer triggers on esp32 and temporary wiring affecting signal integrity.
+- 4-state LQR not yet running on hardware. Pending encoder
   integration.
 
 ## Credits

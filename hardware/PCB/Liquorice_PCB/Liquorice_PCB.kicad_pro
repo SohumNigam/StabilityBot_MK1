@@ -490,7 +490,7 @@
       "plot": "OUTPUTS_V1/",
       "pos_files": "",
       "specctra_dsn": "",
-      "step": "",
+      "step": "Liquorice_PCB.step",
       "svg": "",
       "vrml": ""
     },

@@ -3710,6 +3710,16 @@
 	)
 	(wire
 		(pts
+			(xy 29.21 68.58) (xy 44.45 68.58)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "c1a77e28-189c-490c-bd19-e382aec68164")
+	)
+	(wire
+		(pts
 			(xy 255.27 133.35) (xy 264.16 133.35)
 		)
 		(stroke
@@ -3810,7 +3820,7 @@
 	)
 	(wire
 		(pts
-			(xy 27.94 68.58) (xy 44.45 68.58)
+			(xy 27.94 67.31) (xy 29.21 67.31)
 		)
 		(stroke
 			(width 0)
@@ -3847,6 +3857,16 @@
 			(type default)
 		)
 		(uuid "e554d373-e3d9-4d86-9f88-65c80d18ff0d")
+	)
+	(wire
+		(pts
+			(xy 29.21 67.31) (xy 29.21 68.58)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ebe621ea-6ee4-4520-8b90-5a534702c3f3")
 	)
 	(wire
 		(pts
@@ -4418,7 +4438,7 @@
 	)
 	(global_label "MISO"
 		(shape input)
-		(at 27.94 68.58 180)
+		(at 27.94 67.31 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -4428,7 +4448,7 @@
 		)
 		(uuid "e56bf186-7793-4beb-9d7e-196509e611e9")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 20.3586 68.58 0)
+			(at 20.3586 67.31 0)
 			(effects
 				(font
 					(size 1.27 1.27)

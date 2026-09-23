@@ -1,9 +1,9 @@
 #include <stdio.h>
 #include <esp_log.h>
-#include "driver/i2c_master.h"
+//#include "driver/i2c_master.h"
 #include "esp_timer.h"
 
-#include "mpu6050.h"
+#include "bmi320.h"
 #include "motors.h"
 #include "telemetry.h"
 
@@ -58,11 +58,11 @@ void spiffs_init(void) {
     }
 }
 
-//mpu6050 i2c ****Need to update firmare for BMI320
-#define I2C_MASTER_SDA 21
-#define I2C_MASTER_SCL 22
-#define I2C_MASTER_NUM I2C_NUM_0
-#define I2C_MASTER_FREQ_HZ 400000
+//Imu pins
+#define BMI320_PIN_SCK   GPIO_NUM_25
+#define BMI320_PIN_MOSI  GPIO_NUM_26
+#define BMI320_PIN_MISO  GPIO_NUM_27
+#define BMI320_PIN_CS    GPIO_NUM_4
 
 #define RAD_TO_DEG 57.2957795f
 
@@ -76,15 +76,15 @@ float Kd = 0.0f;
 motor_t motor_left = {
     .channel = 0,
     .timer = 0,
-    .pin_a = 26,
-    .pin_b = 27,
+    .pin_a = 15,
+    .pin_b = 12,
     .en_pin = 14
 };
 
 motor_t motor_right = {
     .channel = 1,
     .timer = 1,
-    .pin_a = 25,
+    .pin_a = 13,
     .pin_b = 33,
     .en_pin = 32
 };
@@ -93,28 +93,11 @@ motor_t motor_right = {
 
 
 
-
-void i2c_master_init(void) {
-    i2c_config_t conf = {
-        .mode = I2C_MODE_MASTER,
-        .sda_io_num = I2C_MASTER_SDA,
-        .scl_io_num = I2C_MASTER_SCL,
-        .sda_pullup_en = GPIO_PULLUP_ENABLE,
-        .scl_pullup_en = GPIO_PULLUP_ENABLE,
-        .master.clk_speed = I2C_MASTER_FREQ_HZ,
-    };
-    i2c_param_config(I2C_MASTER_NUM, &conf);
-    i2c_driver_install(I2C_MASTER_NUM, conf.mode, 0, 0, 0);
-}
-
-
-
-mpu6050_data_t mpu6050_data;
-
+bmi320_t dev;
 
 static int64_t last_time = 0;
 
-float target_angle = 0.0f;
+float target_angle = 90.0f;
 float prev_err = 0.0f;
 
 float total_error = 0.0f; // for integral term
@@ -134,20 +117,20 @@ void control_task(void *arg){
         float dt = (now - last_time) / 1000000.0f; // convert to seconds
         last_time = now;
 
-        if (mpu6050_read_converted(I2C_MASTER_NUM, &mpu6050_data, dt) != ESP_OK) {
+        if (bmi320_read_data(&dev, dt) != ESP_OK) {
 
-            ESP_LOGE(TAG, "Failed to read MPU6050 data");
+            ESP_LOGE(TAG, "Failed to read BMI320 data");
                 vTaskDelay(pdMS_TO_TICKS(100));
 
         }else {
-            //ESP_LOGI(TAG, "Pitch: %.2f°, Roll: %.2f°, Yaw: %.2f°", mpu6050_data.pitch, mpu6050_data.roll, mpu6050_data.yaw);
+            ESP_LOGI(TAG, "Pitch: %.2f°, Roll: %.2f°, Yaw: %.2f°", dev.x, dev.y, dev.z);
             
         }
 
 
         
         //PID control calculations
-        float err = target_angle - mpu6050_data.pitch;
+        float err = target_angle - dev.y;
         total_error += err * dt;
         
         // Reset integral term if error changes sign
@@ -200,7 +183,7 @@ void control_task(void *arg){
 
         //telemetry update  
         if (xSemaphoreTake(g_telemetry_mutex, 0) == pdTRUE) {
-            g_telemetry.pitch        = mpu6050_data.pitch;
+            g_telemetry.pitch        = dev.y;
             g_telemetry.err          = err;
             g_telemetry.p_term       = offset_p;
             g_telemetry.i_term       = offset_i;
@@ -219,7 +202,7 @@ void control_task(void *arg){
 
 void telemetry_task(void *arg) {
     while (1) {
-        ws_broadcast_telemetry();
+            ws_broadcast_telemetry();
         vTaskDelay(pdMS_TO_TICKS(50));  // 20 Hz broadcast
     }
 }
@@ -228,19 +211,36 @@ void telemetry_task(void *arg) {
 void app_main(void)
 {
     
-    
-    i2c_master_init();
-    mpu6050_init(I2C_MASTER_NUM, &mpu6050_data);
-    mpu6050_calibrate(I2C_MASTER_NUM, &mpu6050_data);
+    //IMU init, calibration, and sanity check
 
-    //who am i (i2c sanity check)
-    uint8_t whoami;
-    mpu6050_who_am_i(I2C_MASTER_NUM, &whoami);
-    ESP_LOGI(TAG, "WHO_AM_I = 0x%02X", whoami);
+    bmi320_accel_config_t accel_cfg = {
+        .odr = BMI3_ODR_100HZ,
+        .bandwidth = BMI3_BW_ODR_OVER_2,
+        .range = BMI3_ACC_RANGE_8G,
+        .mode = BMI3_MODE_NORMAL
+    };
+    
+    bmi320_gyro_config_t gyro_cfg = {
+        .odr = BMI3_ODR_100HZ,
+        .bandwidth = BMI3_BW_ODR_OVER_2,
+        .range = BMI3_GYR_RANGE_2000DPS,
+        .mode = BMI3_MODE_NORMAL
+    };
+
+    esp_err_t err = bmi320_init(&dev, SPI2_HOST, BMI320_PIN_MISO, BMI320_PIN_MOSI, BMI320_PIN_SCK, BMI320_PIN_CS, 100*1000, &accel_cfg, &gyro_cfg);//10 Mhz SPI speed
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "bmi320_init failed: %s", esp_err_to_name(err));
+        return;
+    }
     
     
     motor_init(&motor_left);
     motor_init(&motor_right);
+
+    set_motor_speed(&motor_right, 255);
+    set_motor_speed(&motor_left, 255);
+
+    vTaskDelay(pdMS_TO_TICKS(1000));
 
     spiffs_init();
 
