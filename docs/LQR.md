@@ -12,7 +12,7 @@ $A$ is the matrix defining how the system reacts based on the laws of physics. B
 
 $B$ is the matrix representing how the system responds to control effort. What will happen to the system given motor response $u$.
 
-We will define $A$ and $B$ using newtonian physics.
+We will define $A$ and $B$ using simple physics laws and approximations about the robots behavior based on dimensions, mass, and center of gravity.
 
 The goal of LQR is to find the optimal value for $u$ given any state $x$.
 

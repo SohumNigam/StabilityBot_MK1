@@ -234,11 +234,11 @@ Resoldered the chip and saw no difference so no idea wha the issue is
 
 Tested out the motor driver today and it works perfectly on the first try which is always great to see.
 
-I have no idea what i did, but the BMI320 is now working flawlessly for absolutley no reason. Honestly worried it will just randomly break again tomorrow.
+I have no idea what I did, but the BMI320 is now working flawlessly for absolutley no reason. Honestly worried it will just randomly break again tomorrow.
 
-Now i Just need to test the encoders and write a driver.
+Now I Just need to test the encoders and write a driver.
 
-But I will also first start to work towards 2 state LQR control based on the IMU readings (No encoders yet even though i have them on hand).
+But I will also first start to work towards 2 state LQR control based on the IMU readings (No encoders yet even though I have them on hand). I haven't ordered the diametric magnets yet.
 
 **Total time spent: 1 hours**
 
@@ -248,3 +248,7 @@ Worked on getting the BMI320 driver integrated into the current firmware now tha
 
 
 **Total time spent: 1 hours**
+
+# Sep 29: Preparing to implement LQR into current firmware
+
+I'm not really gonna bother tuning the PID for this version and just get started on implementing LQR. This means reviweing the maths, preparign the firmware structure, and doing a lot of physics.

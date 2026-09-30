@@ -97,7 +97,7 @@ bmi320_t dev;
 
 static int64_t last_time = 0;
 
-float target_angle = 90.0f;
+float target_angle = 95.0f;
 float prev_err = 0.0f;
 
 float total_error = 0.0f; // for integral term
