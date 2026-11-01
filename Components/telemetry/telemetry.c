@@ -2,29 +2,29 @@
 #include "esp_log.h"
 #include "telemetry.h"
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
 
 #define WS_TAG "WS"
+#define MAX_WS_CLIENTS 4
 
-
-extern float Kp;
-extern float Ki;
-extern float Kd;
 extern float target_angle;
-extern float total_error;
 
 telemetry_t g_telemetry = {0};
 SemaphoreHandle_t g_telemetry_mutex = NULL;
 
-
 // Store connected WebSocket file descriptors
-static int ws_fds[4] = {-1, -1, -1, -1};
+static int ws_fds[MAX_WS_CLIENTS] = {-1, -1, -1, -1};
 static httpd_handle_t server_handle = NULL;
+
+static inline float fin(float x) { return isfinite(x) ? x : 0.1f; }   // needs <math.h>
 
 
 static esp_err_t ws_handler(httpd_req_t *req) {
     if (req->method == HTTP_GET) {
         int fd = httpd_req_to_sockfd(req);
-        for (int i = 0; i < 1; i++) {
+        for (int i = 0; i < MAX_WS_CLIENTS; i++) {
             if (ws_fds[i] == -1) { ws_fds[i] = fd; break; }
         }
         return ESP_OK;
@@ -39,7 +39,7 @@ static esp_err_t ws_handler(httpd_req_t *req) {
 
     esp_err_t ret = httpd_ws_recv_frame(req, &frame, 0);
     if (ret != ESP_OK) {
-        ESP_LOGE("WS", "Failed to get frame length: %s", esp_err_to_name(ret));
+        ESP_LOGE(WS_TAG, "Failed to get frame length: %s", esp_err_to_name(ret));
         return ret;
     }
 
@@ -52,51 +52,48 @@ static esp_err_t ws_handler(httpd_req_t *req) {
     frame.payload = buf;
     ret = httpd_ws_recv_frame(req, &frame, frame.len);
     if (ret != ESP_OK) {
-        ESP_LOGE("WS", "Failed to read payload: %s", esp_err_to_name(ret));
+        ESP_LOGE(WS_TAG, "Failed to read payload: %s", esp_err_to_name(ret));
         free(buf);
         return ret;
     }
 
     char *payload = (char *)buf;
-    ESP_LOGI("WS", "Received: %s", payload);
-
-    if (strstr(payload, "\"cmd\":\"pid\"")) {
-        char *pp = strstr(payload, "\"p\":");
-        char *ip = strstr(payload, "\"i\":");
-        char *dp = strstr(payload, "\"d\":");
-        if (pp) sscanf(pp + 4, "%f", &Kp);
-        if (ip) sscanf(ip + 4, "%f", &Ki);
-        if (dp) sscanf(dp + 4, "%f", &Kd);
-        total_error = 0.0f;
-        ESP_LOGI("WS", "PID → Kp=%.3f Ki=%.3f Kd=%.4f", Kp, Ki, Kd);
-    }
+    ESP_LOGI(WS_TAG, "Received: %s", payload);
 
     if (strstr(payload, "\"cmd\":\"target\"")) {
         char *ap = strstr(payload, "\"angle\":");
-        if (ap) sscanf(ap + 8, "%f", &target_angle);
-        ESP_LOGI("WS", "Target → %.2f°", target_angle);
+        if (ap) target_angle = strtof(ap + 8, NULL);
+        ESP_LOGI(WS_TAG, "Target -> %.2f deg", target_angle);
     }
 
     free(buf);
     return ESP_OK;
 }
-// Call this from a periodic task to push telemetry
+
 void ws_broadcast_telemetry(void) {
-    if (!server_handle) return;
+    static int n = 0;
+    bool log = (++n % 20 == 0);          // ~1 Hz at your 20 Hz task
+
+    if (!server_handle) { if (log) ESP_LOGW(WS_TAG, "no server_handle"); return; }
 
     telemetry_t t;
-    if (xSemaphoreTake(g_telemetry_mutex, pdMS_TO_TICKS(5)) != pdTRUE) return;
-    t = g_telemetry;  // copy under lock
+    if (xSemaphoreTake(g_telemetry_mutex, pdMS_TO_TICKS(5)) != pdTRUE) {
+        if (log) ESP_LOGW(WS_TAG, "mutex timeout");
+        return;
+    }
+    t = g_telemetry;
     xSemaphoreGive(g_telemetry_mutex);
+
+    t.pitch = fin(t.pitch); t.err = fin(t.err); t.total_offset = fin(t.total_offset);
+    t.dt_ms = fin(t.dt_ms); t.term1 = fin(t.term1); t.term2 = fin(t.term2);
+    t.k1 = fin(t.k1); t.k2 = fin(t.k2);
 
     char buf[256];
     int len = snprintf(buf, sizeof(buf),
-    "{\"pitch\":%.2f,\"err\":%.2f,\"p\":%.2f,\"i\":%.2f,"
-    "\"d\":%.2f,\"offset\":%.2f,\"speed\":%d,\"dt\":%.2f,"
-    "\"kp\":%.4f,\"ki\":%.4f,\"kd\":%.4f,\"target\":%.2f}",
-    t.pitch, t.err, t.p_term, t.i_term,
-    t.d_term, t.total_offset, t.motor_speed, t.dt_ms,
-    Kp, Ki, Kd, target_angle);
+        "{\"pitch\":%.2f,\"err\":%.2f,\"offset\":%.2f,\"speed\":%d,\"dt\":%.2f,"
+        "\"target\":%.2f,\"t1\":%.3f,\"t2\":%.3f,\"k1\":%.4f,\"k2\":%.4f}",
+        t.pitch, t.err, t.total_offset, t.motor_speed, t.dt_ms,
+        target_angle, t.term1, t.term2, t.k1, t.k2);
 
     httpd_ws_frame_t frame = {
         .type    = HTTPD_WS_TYPE_TEXT,
@@ -104,16 +101,22 @@ void ws_broadcast_telemetry(void) {
         .len     = len,
     };
 
-    for (int i = 0; i < 4; i++) {
-        if (ws_fds[i] != -1) {
-            esp_err_t ret = httpd_ws_send_frame_async(server_handle, ws_fds[i], &frame);
-            if (ret != ESP_OK) {
-                ws_fds[i] = -1;  // client disconnected
-            }
+    int fds[8];
+    size_t nfds = 8;
+    int ws_clients = 0;
+    esp_err_t lr = httpd_get_client_list(server_handle, &nfds, fds);
+    if (lr != ESP_OK) {
+        if (log) ESP_LOGW(WS_TAG, "get_client_list failed: %s", esp_err_to_name(lr));
+    } else {
+        for (size_t i = 0; i < nfds; i++) {
+            if (httpd_ws_get_fd_info(server_handle, fds[i]) != HTTPD_WS_CLIENT_WEBSOCKET) continue;
+            ws_clients++;
+            esp_err_t ret = httpd_ws_send_frame_async(server_handle, fds[i], &frame);
+            if (ret != ESP_OK) ESP_LOGW(WS_TAG, "send to fd %d failed: %s", fds[i], esp_err_to_name(ret));
         }
     }
+    //if (log) ESP_LOGI(WS_TAG, "bcast: open_socks=%d ws_clients=%d pitch=%.2f", (int)nfds, ws_clients, t.pitch);
 }
-
 
 static esp_err_t root_handler(httpd_req_t *req) {
     FILE *f = fopen("/web/index.html", "r");
@@ -136,7 +139,6 @@ static esp_err_t root_handler(httpd_req_t *req) {
 }
 
 void ws_server_start(void) {
-
     g_telemetry_mutex = xSemaphoreCreateMutex();
 
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
@@ -144,11 +146,11 @@ void ws_server_start(void) {
 
     ESP_ERROR_CHECK(httpd_start(&server_handle, &config));
 
-    httpd_uri_t root = { .uri="/", .method=HTTP_GET, .handler=root_handler };
+    httpd_uri_t root = { .uri = "/", .method = HTTP_GET, .handler = root_handler };
     httpd_uri_t ws   = {
-        .uri       = "/ws",
-        .method    = HTTP_GET,
-        .handler   = ws_handler,
+        .uri          = "/ws",
+        .method       = HTTP_GET,
+        .handler      = ws_handler,
         .is_websocket = true
     };
     httpd_register_uri_handler(server_handle, &root);

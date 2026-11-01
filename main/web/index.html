@@ -2,341 +2,221 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>StabilityBot MK1</title>
 <style>
-  :root {
-    --bg: #0d0d0f; --surface: #16161a; --surface2: #1e1e24; --border: rgba(255,255,255,0.07);
-    --text: #f0f0f2; --muted: #6b6b78;
-    --accent: #4ade80; --accent-dim: rgba(74,222,128,0.12);
-    --warn: #fb923c; --danger: #f87171;
-    --blue: #60a5fa; --purple: #a78bfa;
-    --font-mono: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: var(--bg); color: var(--text); font-family: -apple-system, sans-serif; font-size: 15px; }
+  :root { --bg:#0d0d0f; --surface:#16161a; --surface2:#1e1e24; --border:rgba(255,255,255,0.07); --text:#f0f0f2; --muted:#6b6b78;
+    --accent:#4ade80; --warn:#fb923c; --danger:#f87171; --blue:#60a5fa; --purple:#a78bfa;
+    --mono:'SF Mono','Fira Code','Cascadia Code',monospace; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font:15px -apple-system,sans-serif; }
+  button { font:inherit; color:inherit; }
 
-  .header { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--border);
-    padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; }
-  .header-title { font-size: 15px; font-weight: 600; }
-  .header-sub { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
-  .conn-badge { display: flex; align-items: center; gap: 6px; font-size: 11px; font-family: var(--font-mono);
-    padding: 5px 10px; border-radius: 20px; border: 1px solid var(--border); }
-  .conn-badge.connected    { color: var(--accent); background: var(--accent-dim); }
-  .conn-badge.disconnected { color: var(--danger); background: rgba(248,113,113,0.12); }
-  .conn-badge.connecting   { color: var(--warn); background: rgba(251,146,60,0.12); }
+  .header { position:sticky; top:0; z-index:10; background:var(--bg); border-bottom:1px solid var(--border);
+    padding:14px 20px; display:flex; justify-content:space-between; align-items:center; }
+  .title { font-weight:600; }
+  .sub, .badge { font:11px var(--mono); }
+  .sub { color:var(--muted); }
+  .badge { padding:5px 10px; border-radius:20px; border:1px solid var(--border); }
+  .badge.live { color:var(--accent); } .badge.offline { color:var(--danger); } .badge.connecting { color:var(--warn); }
 
-  .tabs { display: flex; border-bottom: 1px solid var(--border); position: sticky; top: 53px; z-index: 9; background: var(--bg); }
-  .tab { flex: 1; padding: 10px 8px; text-align: center; font-size: 12px; font-family: var(--font-mono);
-    color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer;
-    border-bottom: 2px solid transparent; }
-  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
-  .tab-panel { display: none; }
-  .tab-panel.active { display: block; }
-  .content { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .tabs { display:flex; border-bottom:1px solid var(--border); position:sticky; top:53px; z-index:9; background:var(--bg); }
+  .tab { flex:1; padding:10px; font:12px var(--mono); color:var(--muted); text-transform:uppercase; letter-spacing:.06em;
+    background:none; border:none; border-bottom:2px solid transparent; cursor:pointer; }
+  .tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .panel { display:none; padding:16px; flex-direction:column; gap:10px; max-width:720px; margin:0 auto; }
+  .panel.active { display:flex; }
 
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
-  .label { font-size: 10px; font-family: var(--font-mono); color: var(--muted); text-transform: uppercase;
-    letter-spacing: 0.06em; margin-bottom: 6px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:14px; }
+  .label { font:10px var(--mono); color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:6px; }
+  .big { font:700 44px var(--mono); }
+  .val { font:600 22px var(--mono); }
+  .unit { font-size:12px; color:var(--muted); }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .row { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border); font:13px var(--mono); }
+  .row:last-child { border:none; }
+  .safe { color:var(--accent); } .warn { color:var(--warn); } .danger { color:var(--danger); }
+  .blue { color:var(--blue); } .green { color:var(--accent); }
+  .note { font-size:12px; color:var(--muted); line-height:1.5; }
+  canvas { width:100%; height:140px; display:block; }
 
-  .pitch-value { font-size: 44px; font-weight: 700; font-family: var(--font-mono); }
-  .pitch-value.safe   { color: var(--accent); }
-  .pitch-value.warn   { color: var(--warn); }
-  .pitch-value.danger { color: var(--danger); }
-
-  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .stat-val { font-size: 22px; font-weight: 600; font-family: var(--font-mono); }
-  .stat-unit { font-size: 12px; color: var(--muted); }
-
-  .pid-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0;
-    border-bottom: 1px solid var(--border); font-family: var(--font-mono); font-size: 13px; }
-  .pid-row:last-child { border-bottom: none; }
-
-  .tuning-note { font-size: 12px; color: var(--muted); line-height: 1.5; }
-
-  .active-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
-  .active-item-label { font-size: 10px; color: var(--muted); font-family: var(--font-mono); }
-  .active-item-val { font-size: 18px; font-weight: 600; font-family: var(--font-mono); }
-
-  input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; height: 32px; background: transparent; }
-  input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--surface2); }
-  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%;
-    margin-top: -8px; border: 2px solid var(--bg); background: var(--accent); }
-
-  .num-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-  .num-input { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px;
-    padding: 8px; font-family: var(--font-mono); color: var(--text); text-align: center; }
-  .step-btn { width: 34px; height: 34px; border-radius: 6px; border: 1px solid var(--border);
-    background: var(--surface2); color: var(--text); font-size: 16px; cursor: pointer; }
-
-  .send-btn { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid rgba(74,222,128,0.3);
-    background: var(--accent-dim); color: var(--accent); font-family: var(--font-mono); font-weight: 600; cursor: pointer; }
-  .send-btn.sent { background: rgba(74,222,128,0.25); }
-
-  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--surface);
-    border: 1px solid var(--border); border-radius: 20px; padding: 8px 16px; font-size: 12px;
-    font-family: var(--font-mono); opacity: 0; transition: opacity 0.2s; pointer-events: none; }
-  .toast.show { opacity: 1; }
-  .toast.success { color: var(--accent); }
-  .toast.error { color: var(--danger); }
+  input[type=range] { width:100%; accent-color:var(--purple); }
+  .btn { width:100%; padding:12px; margin-top:8px; border-radius:8px; border:1px solid rgba(167,139,250,.3);
+    background:rgba(167,139,250,.1); color:var(--purple); font:600 15px var(--mono); cursor:pointer; }
+  .btn.small { width:auto; padding:6px 12px; margin:0; font-size:12px; }
+  .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--surface); border:1px solid var(--border);
+    border-radius:20px; padding:8px 16px; font:12px var(--mono); opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.show { opacity:1; }
 </style>
 </head>
 <body>
-
 <div class="toast" id="toast"></div>
 
 <header class="header">
-  <div>
-    <div class="header-title">StabilityBot MK1</div>
-    <div class="header-sub" id="header-sub">192.168.4.1</div>
-  </div>
-  <div class="conn-badge disconnected" id="conn-badge">
-    <span id="conn-text">offline</span>
-  </div>
+  <div><div class="title">StabilityBot MK1</div><div class="sub" id="host"></div></div>
+  <div class="badge offline" id="badge">offline</div>
 </header>
 
-<div class="tabs">
-  <div class="tab active" onclick="switchTab('telemetry')">Telemetry</div>
-  <div class="tab" onclick="switchTab('tuning')">PID Tuning</div>
+<nav class="tabs">
+  <button class="tab active" data-tab="telemetry">Telemetry</button>
+  <button class="tab" data-tab="control">Control</button>
+</nav>
+
+<div class="panel active" id="telemetry">
+  <div class="card"><div class="label">pitch angle</div><div class="big safe" id="pitch">—</div></div>
+  <div class="card"><div class="label">pitch (last 10s)</div><canvas id="chart"></canvas></div>
+  <div class="grid">
+    <div class="card"><div class="label">error</div><span class="val" id="err">—</span><span class="unit">°</span></div>
+    <div class="card"><div class="label">motor</div><span class="val" id="motor">—</span><span class="unit">/255</span></div>
+    <div class="card"><div class="label">control output (u)</div><span class="val" id="u">—</span></div>
+    <div class="card"><div class="label">loop time</div><span class="val" id="dt">—</span><span class="unit"> ms</span></div>
+  </div>
+  <div class="card">
+    <div class="label">mean u (trim the target angle until ≈ 0)</div>
+    <div class="grid">
+      <div><div class="label">last 3 s</div><span class="val" id="umean">—</span></div>
+      <div>
+        <div class="label">since reset <span id="ucount">(0)</span></div>
+        <span class="val" id="umeanall">—</span>
+        <button class="btn small" id="ureset" style="margin-left:8px">Reset</button>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="label">control terms (−K·x)</div>
+    <div class="row blue"><span>θ</span><span id="t1">—</span></div>
+    <div class="row green"><span>θ̇</span><span id="t2">—</span></div>
+  </div>
+  <div class="card"><div class="label">packets received</div><div class="val" id="pkts">0</div></div>
 </div>
 
-<div class="tab-panel active" id="panel-telemetry">
-<div class="content">
-
+<div class="panel" id="control">
+  <div class="note">LQR gains are computed offline and compiled into the firmware. This tab shows the gains in use and lets you set the target angle.</div>
   <div class="card">
-    <div class="label">pitch angle</div>
-    <div class="pitch-value safe" id="pitch-val">0.0°</div>
-  </div>
-
-  <div class="stat-grid">
-    <div class="card">
-      <div class="label">error</div>
-      <div><span class="stat-val" id="err-val">0.0</span><span class="stat-unit">°</span></div>
-    </div>
-    <div class="card">
-      <div class="label">motor</div>
-      <div><span class="stat-val" id="motor-val">0</span><span class="stat-unit">/255</span></div>
-    </div>
-    <div class="card">
-      <div class="label">pid output</div>
-      <div class="stat-val" id="offset-val">0.00</div>
-    </div>
-    <div class="card">
-      <div class="label">loop time</div>
-      <div><span class="stat-val" id="dt-val">—</span><span class="stat-unit"> ms</span></div>
+    <div class="label">active gains on robot</div>
+    <div class="grid" style="text-align:center">
+      <div><div class="label">K1 (θ)</div><div class="val blue" id="k1">—</div></div>
+      <div><div class="label">K2 (θ̇)</div><div class="val green" id="k2">—</div></div>
     </div>
   </div>
-
   <div class="card">
-    <div class="label">PID terms</div>
-    <div class="pid-row"><span style="color:var(--blue)">P</span><span id="p-val" style="color:var(--blue)">0.00</span></div>
-    <div class="pid-row"><span style="color:var(--accent)">I</span><span id="i-val" style="color:var(--accent)">0.00</span></div>
-    <div class="pid-row"><span style="color:var(--warn)">D</span><span id="d-val" style="color:var(--warn)">0.00</span></div>
+    <div class="label" style="color:var(--purple)">target angle: <span id="tval"></span></div>
+    <input type="range" id="slider" min="75" max="105" step="0.5" value="90">
+    <button class="btn" id="send">Set target angle</button>
   </div>
-
-  <div class="card">
-    <div class="label">packets received</div>
-    <div class="stat-val" id="pkt-val">0</div>
-  </div>
-
-</div>
-</div>
-
-<div class="tab-panel" id="panel-tuning">
-<div class="content">
-
-  <div class="tuning-note">Changes apply instantly. Start with P, then add D to dampen, then I last.</div>
-
-  <div class="card">
-    <div class="label">active on robot</div>
-    <div class="active-grid">
-      <div><div class="active-item-label">P</div><div class="active-item-val" id="active-p" style="color:var(--blue)">—</div></div>
-      <div><div class="active-item-label">I</div><div class="active-item-val" id="active-i" style="color:var(--accent)">—</div></div>
-      <div><div class="active-item-label">D</div><div class="active-item-val" id="active-d" style="color:var(--warn)">—</div></div>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="label" style="color:var(--blue)">P — Proportional</div>
-    <input type="range" id="p-slider" min="0" max="10" step="0.05" value="1.2">
-    <div class="num-row">
-      <button class="step-btn" onclick="step('p',-0.1)">−</button>
-      <input type="number" class="num-input" id="p-input" value="1.20" min="0" max="10" step="0.05">
-      <button class="step-btn" onclick="step('p', 0.1)">+</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="label" style="color:var(--accent)">I — Integral</div>
-    <input type="range" id="i-slider" min="0" max="50" step="0.1" value="0">
-    <div class="num-row">
-      <button class="step-btn" onclick="step('i',-0.1)">−</button>
-      <input type="number" class="num-input" id="i-input" value="0.00" min="0" max="50" step="0.1">
-      <button class="step-btn" onclick="step('i', 0.1)">+</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="label" style="color:var(--warn)">D — Derivative</div>
-    <input type="range" id="d-slider" min="0" max="0.1" step="0.0005" value="0">
-    <div class="num-row">
-      <button class="step-btn" onclick="step('d',-0.001)">−</button>
-      <input type="number" class="num-input" id="d-input" value="0.0000" min="0" max="0.1" step="0.0005">
-      <button class="step-btn" onclick="step('d', 0.001)">+</button>
-    </div>
-  </div>
-
-  <button class="send-btn" id="send-btn" onclick="sendPID()">Send to robot</button>
-
-  <div class="card">
-    <div class="label" style="color:var(--purple)">target angle: <span id="target-display">0.0°</span></div>
-    <input type="range" id="t-slider" min="-15" max="15" step="0.5" value="0">
-    <button class="send-btn" style="margin-top:8px; border-color: rgba(167,139,250,0.3); background: rgba(167,139,250,0.1); color: var(--purple);" onclick="sendTarget()">Set target angle</button>
-  </div>
-
-</div>
 </div>
 
 <script>
-const WS_HOST = location.hostname || '192.168.4.1';
-const WS_URL  = `ws://${WS_HOST}/ws`;
-document.getElementById('header-sub').textContent = WS_HOST;
+const $ = id => document.getElementById(id);
+const HOST = location.hostname || '192.168.4.1';
+$('host').textContent = HOST;
 
-let packetCount = 0;
-let ws = null;
-let reconnectTimer = null;
-
-function switchTab(name) {
-  document.querySelectorAll('.tab').forEach((t, i) =>
-    t.classList.toggle('active', ['telemetry', 'tuning'][i] === name));
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-  document.getElementById('panel-' + name).classList.add('active');
-}
-
-function connect() {
-  setBadge('connecting', 'connecting…');
-  try { ws = new WebSocket(WS_URL); } catch (e) { scheduleReconnect(); return; }
-
-  ws.onopen = () => setBadge('connected', 'live');
-
-  ws.onmessage = e => {
-    try { handleData(JSON.parse(e.data)); } catch (_) {}
-  };
-
-  ws.onclose = ws.onerror = () => {
-    setBadge('disconnected', 'offline');
-    scheduleReconnect();
-  };
-}
-
-function scheduleReconnect() {
-  clearTimeout(reconnectTimer);
-  reconnectTimer = setTimeout(connect, 3000);
-}
-
-function send(obj) {
-  if (!ws || ws.readyState !== WebSocket.OPEN) {
-    showToast('Not connected', 'error');
-    return false;
-  }
-  ws.send(JSON.stringify(obj));
-  return true;
-}
-
-function sendPID() {
-  const p = parseFloat(document.getElementById('p-input').value) || 0;
-  const i = parseFloat(document.getElementById('i-input').value) || 0;
-  const d = parseFloat(document.getElementById('d-input').value) || 0;
-
-  if (send({ cmd: 'pid', p, i, d })) {
-    const btn = document.getElementById('send-btn');
-    btn.textContent = '✓ Sent';
-    btn.classList.add('sent');
-    setTimeout(() => { btn.textContent = 'Send to robot'; btn.classList.remove('sent'); }, 1200);
-    showToast(`P=${p.toFixed(3)} I=${i.toFixed(3)} D=${d.toFixed(4)}`, 'success');
-  }
-}
-
-function sendTarget() {
-  const angle = parseFloat(document.getElementById('t-slider').value);
-  if (send({ cmd: 'target', angle })) showToast(`Target → ${angle.toFixed(1)}°`, 'success');
-}
-
-function bindSliderInput(sliderId, inputId, decimals) {
-  const sl = document.getElementById(sliderId);
-  const inp = document.getElementById(inputId);
-  sl.addEventListener('input', () => { inp.value = parseFloat(sl.value).toFixed(decimals); });
-  inp.addEventListener('input', () => { sl.value = inp.value; });
-}
-bindSliderInput('p-slider', 'p-input', 3);
-bindSliderInput('i-slider', 'i-input', 3);
-bindSliderInput('d-slider', 'd-input', 4);
-
-document.getElementById('t-slider').addEventListener('input', function () {
-  document.getElementById('target-display').textContent = parseFloat(this.value).toFixed(1) + '°';
+/* tabs */
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === t.dataset.tab));
 });
 
-function step(term, delta) {
-  const inp = document.getElementById(term + '-input');
-  const sl = document.getElementById(term + '-slider');
-  const decimals = term === 'd' ? 4 : 3;
-  let v = (parseFloat(inp.value) || 0) + delta;
-  v = Math.max(parseFloat(sl.min), Math.min(parseFloat(sl.max), v));
-  inp.value = v.toFixed(decimals);
-  sl.value = v;
+/* websocket */
+let ws, timer, count = 0, target = null;
+function setBadge(s, text) { $('badge').className = 'badge ' + s; $('badge').textContent = text; }
+function connect() {
+  setBadge('connecting', 'connecting…');
+  const sock = ws = new WebSocket(`ws://${HOST}/ws`);
+  sock.onopen = () => setBadge('live', 'live');
+  sock.onmessage = e => { try { handle(JSON.parse(e.data)); } catch { toast('bad packet'); } };
+  sock.onclose = () => { if (ws !== sock) return; setBadge('offline', 'offline'); timer = setTimeout(connect, 3000); };
 }
 
-function handleData(d) {
-  const pitch  = d.pitch  ?? 0;
-  const err    = d.err    ?? 0;
-  const p      = d.p      ?? 0;
-  const iv     = d.i      ?? 0;
-  const dv     = d.d      ?? 0;
-  const offset = d.offset ?? 0;
-  const speed  = d.speed  ?? 0;
-  const dt     = d.dt     ?? 0;
+/* target angle */
+const slider = $('slider');
+slider.oninput = () => $('tval').textContent = (+slider.value).toFixed(1) + '°';
+slider.oninput();
+$('send').onclick = () => {
+  if (ws?.readyState !== 1) return toast('Not connected');
+  target = +slider.value;
+  ws.send(JSON.stringify({ cmd: 'target', angle: target }));
+  toast(`Target → ${target.toFixed(1)}°`);
+};
 
-  const absP = Math.abs(pitch);
-  const cls = absP < 15 ? 'safe' : absP < 40 ? 'warn' : 'danger';
-  const pitchEl = document.getElementById('pitch-val');
-  pitchEl.textContent = pitch.toFixed(1) + '°';
-  pitchEl.className = 'pitch-value ' + cls;
+/* mean of u: rolling 3 s window + cumulative since reset */
+const U_WINDOW_MS = 3000;
+const uHist = [];            // [timeMs, u]
+let uWinSum = 0, uAllSum = 0, uAllN = 0;
+function uColor(m) { const a = Math.abs(m); return 'val ' + (a < 0.05 ? 'safe' : a < 0.15 ? 'warn' : 'danger'); }
+function updateUMean(u, now) {
+  uHist.push([now, u]); uWinSum += u;
+  while (uHist.length && uHist[0][0] < now - U_WINDOW_MS) uWinSum -= uHist.shift()[1];
+  uAllSum += u; uAllN++;
+  const mw = uWinSum / uHist.length, ma = uAllSum / uAllN;
+  $('umean').textContent = mw.toFixed(3);    $('umean').className = uColor(mw);
+  $('umeanall').textContent = ma.toFixed(3); $('umeanall').className = uColor(ma);
+  $('ucount').textContent = `(${uAllN})`;
+}
+$('ureset').onclick = () => {
+  uHist.length = 0; uWinSum = 0; uAllSum = 0; uAllN = 0;
+  $('umean').textContent = $('umeanall').textContent = '—';
+  $('umean').className = $('umeanall').className = 'val';
+  $('ucount').textContent = '(0)';
+  toast('Mean u reset');
+};
 
-  document.getElementById('err-val').textContent = err.toFixed(1);
-  document.getElementById('motor-val').textContent = speed;
-  document.getElementById('offset-val').textContent = offset.toFixed(2);
-  document.getElementById('dt-val').textContent = dt.toFixed(1);
+/* telemetry */
+const n = v => Number.isFinite(v) ? v : 0;
+const history = [];  // [timeMs, pitch]
+function handle(d) {
+  const pitch = n(d.pitch), a = Math.abs(pitch);
+  $('pitch').textContent = pitch.toFixed(1) + '°';
+  $('pitch').className = 'big ' + (a < 15 ? 'safe' : a < 40 ? 'warn' : 'danger');
+  $('err').textContent = n(d.err).toFixed(1);
+  $('motor').textContent = n(d.speed);
+  $('u').textContent = n(d.offset).toFixed(2);
+  $('dt').textContent = n(d.dt).toFixed(1);
+  $('t1').textContent = n(d.t1).toFixed(2);
+  $('t2').textContent = n(d.t2).toFixed(2);
+  $('pkts').textContent = ++count;
+  if (Number.isFinite(d.k1) && Number.isFinite(d.k2)) { $('k1').textContent = d.k1.toFixed(3); $('k2').textContent = d.k2.toFixed(3); }
 
-  document.getElementById('p-val').textContent = p.toFixed(2);
-  document.getElementById('i-val').textContent = iv.toFixed(2);
-  document.getElementById('d-val').textContent = dv.toFixed(2);
+  const now = performance.now();
+  history.push([now, pitch]);
+  while (history[0][0] < now - 10000) history.shift();
+  updateUMean(n(d.offset), now);
+}
 
-  packetCount++;
-  document.getElementById('pkt-val').textContent = packetCount;
-
-  if (d.kp !== undefined) {
-    document.getElementById('active-p').textContent = d.kp.toFixed(3);
-    document.getElementById('active-i').textContent = d.ki.toFixed(3);
-    document.getElementById('active-d').textContent = d.kd.toFixed(4);
+/* debug graph: last 10s of pitch, autoscaled, dashed line at target */
+const cv = $('chart'), g = cv.getContext('2d');
+function draw() {
+  const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  if (history.length > 1) {
+    const vals = history.map(p => p[1]).concat(target ?? []);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (hi - lo < 10) { const m = (hi + lo) / 2; lo = m - 5; hi = m + 5; }
+    const now = performance.now();
+    const X = t => w - (now - t) / 10000 * w, Y = v => h - 14 - (v - lo) / (hi - lo) * (h - 28);
+    g.font = '10px monospace'; g.fillStyle = '#6b6b78';
+    g.fillText(hi.toFixed(0) + '°', 2, 10); g.fillText(lo.toFixed(0) + '°', 2, h - 2);
+    if (target !== null) {
+      g.strokeStyle = '#a78bfa'; g.setLineDash([4, 4]);
+      g.beginPath(); g.moveTo(0, Y(target)); g.lineTo(w, Y(target)); g.stroke(); g.setLineDash([]);
+    }
+    g.strokeStyle = '#4ade80'; g.lineWidth = 1.5; g.beginPath();
+    history.forEach(([t, v], i) => i ? g.lineTo(X(t), Y(v)) : g.moveTo(X(t), Y(v)));
+    g.stroke();
   }
+  requestAnimationFrame(draw);
 }
 
-function setBadge(state, label) {
-  document.getElementById('conn-badge').className = 'conn-badge ' + state;
-  document.getElementById('conn-text').textContent = label;
-}
-
-let toastTimer = null;
-function showToast(msg, type = 'success') {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.className = 'toast ' + type;
-  t.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+let toastTimer;
+function toast(msg) {
+  $('toast').textContent = msg; $('toast').classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2000);
 }
 
 connect();
+draw();
 </script>
 </body>
 </html>

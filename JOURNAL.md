@@ -244,11 +244,51 @@ But I will also first start to work towards 2 state LQR control based on the IMU
 
 # Sep 22: Debugging the PCB & CAD updates
 
-Worked on getting the BMI320 driver integrated into the current firmware now that everything it working.
+Worked on getting the BMI320 driver integrated into the current firmware now that everything it working. I also found a good diametric magnet listing that is affordable and ordered them from digikey.
 
 
 **Total time spent: 1 hours**
 
-# Sep 29: Preparing to implement LQR into current firmware
+# Oct 2: PCB fully working, CAD finished, 2-state LQR planning
 
-I'm not really gonna bother tuning the PID for this version and just get started on implementing LQR. This means reviweing the maths, preparign the firmware structure, and doing a lot of physics.
+The PCB is now fully functional: BMI320, motor driver, and the rest all work on the final board. The CAD chassis is also done. I put the old PID firmware on the new design, but it doesn't balance and is hard to tune, which confirms my decision not to spend time on PID. The encoder PCBs are assembled, but I haven't written their driver yet. I spent the session learning the physics behind LQR so the first 2-state controller (θ, θ̇) rests on real understanding.
+
+**Total time spent: 0.5 hours**
+
+
+# Oct 3: LQR firmware and telemetry update
+
+I wrote the new 2-state LQR firmware and updated the telemetry (`telemetry.c/.h` and the HTML dashboard) to match. I removed the PID items and kept every other display. I considered adding Q/R matrix tuning to the dashboard, but decided against it for now. K1 and K2 are compile-time constants, and the dashboard shows the control terms, the gains, and the target angle. The entire dashboard is ade with AI which I think is reasonable because its purley for debugging and doesnt serve a significant technical or functional purpouse.
+
+**Total time spent: 1 hours**
+
+
+# Oct 9: First 2-state LQR run on the robot
+
+The 2-state LQR is running on hardware. The dashboard shows control output pinned at ±1 with jitter around the target, and the robot can't recover from errors beyond about 15°. Not sure why but even after lots of tuning im havong problems and it struggles to balance for even a second.
+
+**Total time spent: 1 hours**
+
+
+# Oct 10: LQR Gain tuning 
+
+With K_PWM = 0.13, the robot oscillates close to the target for about 1 s, then falls on larger errors. At K_PWM = 0.2 it oscillated harshly. The usable gain range looks narrow. It seems that the motors saturate vary early. This makes me want to belive that the motors may not be powerful enough but I will continue to look for other causes.
+
+**Total time spent: 0.5 hours**
+
+
+# Oct 17: Found the cause of poor balancing
+
+Turns out there was a mistake in the firmware I wrote that uses the wrong axis of the gyro to calculate derivitave gains wheich means that there was basically 0 correction for angular acelleration. Switching it to the correct axis quickly showed to be one one of the key causes of poor balancing.
+
+I also hot glued the battery lower on the chassis to help with the issue of the motors saturated early because a lower COM means they have to do less work but react faster. To allow for this I also doubles the control loop rate to now run at 200hz.
+
+**Total time spent: 0.5 hours**
+
+
+# Oct 22: Encoder driver creation and initial testing
+
+The diametrically magnetized magnets arrived, so the encoders are ready to test. I used AI to put together a minimal driver and then used the framework to tailor it the needs of my project. The magnets are glued to the axle of the motor casings and the AS5600 board sits on the chassis with hot glue about 3mm away. Readings from the sensor show that accurasy and noise suppression would be improved if I move the magnet and chip closer together. This will be done in the next version of the CAD. Additionally, the main PCB doesnt have connection points for AS5600 power and GND (I'm honestly not sure how I forgot to add that) so I has to solder them directly to the ESP32. Next version will defenetly include those connections bcause the wiring is starting to feel a little excessive
+
+**Total time spent: 2 hours**
+

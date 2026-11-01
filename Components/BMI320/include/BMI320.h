@@ -42,16 +42,12 @@ typedef struct {
     float y;
     float z;
 
-    //kalman filter variables
-    
-    float kf_bias_x, kf_bias_y;        // gyro bias estimates
-    float kf_P_x[2][2], kf_P_y[2][2];  // error covariance matrices
-
-    // Tunables — shared across axes unless you find you need to split them
-    float kf_Q_angle;
-    float kf_Q_bias;
-    float kf_R_measure;
-
+    float kf_angle[2];      // index 0 = pitch, 1 = roll
+    float kf_bias[2];
+    float kf_P[2][2][2];
+    bool  kf_init[2];
+    float pitch, roll, yaw;
+    float pitch_rate, roll_rate;
 } bmi320_t;
 
 
