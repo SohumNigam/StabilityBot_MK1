@@ -4,20 +4,20 @@ from scipy.linalg import solve_continuous_are
 m = 0.254   # kg
 l = 0.0486  # m, CoM height above axle
 H = 0.155   # m
-D = 0.027   # m
+D = 0.050   # m
 
 # --- tuning ---
 U_MAX = 10
 K_PWM = 0.125
 
 # --- encoder conversion (fill in your values) ---
-R_WHEEL = 0.0   # m, wheel radius
-CPR     = 0     # encoder counts per wheel revolution (after quadrature/gearing)
-M_PER_COUNT = 2*np.pi*R_WHEEL/CPR if CPR else 1.0
+R_WHEEL = 0.03225   # m, wheel radius (measure this)
+M_PER_TURN = 2*np.pi*R_WHEEL
+
 
 # --- extra state weights ---
-X_TOL = 0.10    # m of drift you'd tolerate
-V_TOL = 0.30    # m/s
+X_TOL = 0.5    # m of drift you'd tolerate
+V_TOL = 0.10    # m/s
 
 g = 9.81
 Ip = m*(H**2 + D**2)/12 + m*l**2
@@ -37,5 +37,5 @@ K = np.linalg.solve(R, B.T @ P)
 
 print(f"#define K1 ({K[0,0]*K_PWM:.4f}f)")                 # theta
 print(f"#define K2 ({K[0,1]*K_PWM:.4f}f)")                 # theta_dot
-print(f"#define K3 ({K[0,2]*K_PWM*M_PER_COUNT:.6f}f)")     # per encoder count
-print(f"#define K4 ({K[0,3]*K_PWM*M_PER_COUNT:.6f}f)")     # per count/s
+print(f"#define K3 ({K[0,2]*K_PWM*M_PER_TURN:.6f}f)")     # per wheel turn
+print(f"#define K4 ({K[0,3]*K_PWM*M_PER_TURN:.6f}f)")     # per turn/s

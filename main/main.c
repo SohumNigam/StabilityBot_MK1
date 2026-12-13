@@ -7,6 +7,7 @@
 #include "bmi320.h"
 #include "motors.h"
 #include "telemetry.h"
+#include "AS5600.h"
 
 #include "esp_wifi.h"
 #include "esp_event.h"
@@ -24,8 +25,15 @@ float target_angle = 93.0f;
 #define BOOST_START_DEG  6.0f   // no boost below this error, so the center is unchanged
 #define BOOST_FULL_DEG   12.0f   // full boost at this error
 
-#define K1 (-41.0339f)
-#define K2 (-2.2966f)
+#define K1 (-52.1613f)
+#define K2 (-3.9052f)
+#define K3 (-0.506582f)
+#define K4 (-2.735247f)
+
+#define ENC_SIGN_L (-1.0f)
+#define ENC_SIGN_R ( 1.0f) // mirrored motor; flip if both don't count the same direction
+#define V_ALPHA 0.1f       // velocity low-pass: 1.0 = no filtering, smaller = smoother but laggier
+
 #define CTRL_SIGN (-1.0f)   // flip to -1.0f if the bench sign test fails
 
 #define DEG2RAD 0.01745329f
@@ -107,9 +115,12 @@ motor_t motor_right = {
 };
 
 
+//encoders
+AS5600_t enc_l;
+AS5600_t enc_r;
 
 
-
+//imu
 bmi320_t dev;
 
 static int64_t last_time = 0;
@@ -124,6 +135,12 @@ void control_task(void *arg){
     
     last_time = esp_timer_get_time();
     TickType_t last_wake = xTaskGetTickCount();
+
+    float x_turns = 0.0f, x_prev = 0.0f, v_turns = 0.0f;
+    AS5600_reset_position(&enc_l);
+    AS5600_reset_position(&enc_r);
+    AS5600_update_position(&enc_l, NULL);   // re-seeds the tracker so count = 0 here
+    AS5600_update_position(&enc_r, NULL);
     
     while (1) {
         
@@ -152,13 +169,35 @@ void control_task(void *arg){
         float err_rad = err * DEG2RAD;
         float err_dot_rad = err_dot * DEG2RAD;
 
+        if (fabsf(err_rad) > 0.52f) {
+            // Fallen over: keep position pinned at zero so "x = 0" means
+            // "where I was when I got picked back up".
+            AS5600_reset_position(&enc_l);
+            AS5600_reset_position(&enc_r);
+            AS5600_update_position(&enc_l, NULL);
+            AS5600_update_position(&enc_r, NULL);
+            x_turns = x_prev = v_turns = 0.0f;
+        } else {
+            esp_err_t el = AS5600_update_position(&enc_l, NULL);
+            esp_err_t er = AS5600_update_position(&enc_r, NULL);
+
+            if (el == ESP_OK && er == ESP_OK) {
+                x_turns = 0.5f * (ENC_SIGN_L * AS5600_total_revolutions(&enc_l)
+                                + ENC_SIGN_R * AS5600_total_revolutions(&enc_r));
+                float v_raw = (x_turns - x_prev) / dt;
+                v_turns += V_ALPHA * (v_raw - v_turns);
+                x_prev = x_turns;
+            }   // on a failed read, hold the last values rather than inject a spike
+        }
+
         //LQR control calculations
         float x     = (fabsf(err) - BOOST_START_DEG) / (BOOST_FULL_DEG - BOOST_START_DEG);
         float boost = 1.0f + BOOST * clampf(x, 0.0f, 1.0f);
-        float u = CTRL_SIGN * -(K1 * boost * err_rad + K2 * err_dot_rad);
+
+        float u = CTRL_SIGN * -(K1*boost*err_rad + K2*err_dot_rad + K3*x_turns + K4*v_turns);
 
 
-        /*
+        
         if (fabsf(err_rad) > 0.52f) {
             motor_speed = 0;
         } else {
@@ -166,7 +205,7 @@ void control_task(void *arg){
             float mag  = motor_min_speed * ramp + fabsf(u) * (255 - motor_min_speed);
             motor_speed = (int)copysignf(mag, u);
         }
-        */
+        
 
 
         motor_speed = clampi((int)(u * 255.0f), -255, 255);
@@ -204,6 +243,29 @@ void telemetry_task(void *arg) {
 }
 
 
+
+
+
+static void i2c_scan(i2c_port_num_t port, int sda, int scl) {
+    i2c_master_bus_config_t cfg = {
+        .i2c_port = port,
+        .sda_io_num = sda,
+        .scl_io_num = scl,
+        .clk_source = I2C_CLK_SRC_DEFAULT,
+        .glitch_ignore_cnt = 7,
+        .flags.enable_internal_pullup = true,   // on purpose: rules out missing pull-ups
+    };
+    i2c_master_bus_handle_t bus;
+    if (i2c_new_master_bus(&cfg, &bus) != ESP_OK) { printf("bus create failed\n"); return; }
+    printf("Scan port %d (SDA %d, SCL %d):\n", port, sda, scl);
+    for (uint8_t a = 0x08; a < 0x78; a++) {
+        if (i2c_master_probe(bus, a, 50) == ESP_OK) printf("  found 0x%02X\n", a);
+    }
+    i2c_del_master_bus(bus);   // frees the port so AS5600_init can claim it afterwards
+}
+
+
+
 void app_main(void)
 {
     
@@ -233,10 +295,36 @@ void app_main(void)
     motor_init(&motor_left);
     motor_init(&motor_right);
 
-    set_motor_speed(&motor_right, 50);
-    set_motor_speed(&motor_left, 50);
-    vTaskDelay(pdMS_TO_TICKS(1000));
-    
+    AS5600_config_t cfg_l = {
+        .port = I2C_NUM_0,
+        .sda = 18,
+        .scl = 19,
+        .scl_speed_hz = 400000,
+        .enable_internal_pullup = false,  // true only if your board has no external pull-ups
+    };
+    AS5600_config_t cfg_r = {
+        .port = I2C_NUM_1,
+        .sda = 22,
+        .scl = 23,
+        .scl_speed_hz = 400000,
+        .enable_internal_pullup = false,  // true only if your board has no external pull-ups
+    };
+
+    i2c_scan(I2C_NUM_0, 18, 19);
+    i2c_scan(I2C_NUM_1, 22, 23);
+
+    esp_err_t el = AS5600_init(&enc_l, &cfg_l);
+    esp_err_t er = AS5600_init(&enc_r, &cfg_r);
+    if (el != ESP_OK || er != ESP_OK) { ESP_LOGE(TAG, "encoder init failed"); return; }
+
+    bool md_l = false, md_r = false;
+    AS5600_magnet_detected(&enc_l, &md_l);
+    AS5600_magnet_detected(&enc_r, &md_r);
+    printf("Encoder L magnet: %s | R magnet: %s\n", md_l ? "YES" : "NO", md_r ? "YES" : "NO");
+
+    AS5600_update_position(&enc_l, NULL);
+    AS5600_update_position(&enc_r, NULL);
+
     spiffs_init();
 
     wifi_init_softap();

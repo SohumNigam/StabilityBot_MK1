@@ -283,12 +283,32 @@ Turns out there was a mistake in the firmware I wrote that uses the wrong axis o
 
 I also hot glued the battery lower on the chassis to help with the issue of the motors saturated early because a lower COM means they have to do less work but react faster. To allow for this I also doubles the control loop rate to now run at 200hz.
 
+I am still seing some problems in the form of what seems to be stady state error which I'm hoping the additon of wheel encoders and 4-state LQR will fix.
+
 **Total time spent: 0.5 hours**
 
 
 # Oct 22: Encoder driver creation and initial testing
 
-The diametrically magnetized magnets arrived, so the encoders are ready to test. I used AI to put together a minimal driver and then used the framework to tailor it the needs of my project. The magnets are glued to the axle of the motor casings and the AS5600 board sits on the chassis with hot glue about 3mm away. Readings from the sensor show that accurasy and noise suppression would be improved if I move the magnet and chip closer together. This will be done in the next version of the CAD. Additionally, the main PCB doesnt have connection points for AS5600 power and GND (I'm honestly not sure how I forgot to add that) so I has to solder them directly to the ESP32. Next version will defenetly include those connections bcause the wiring is starting to feel a little excessive
+The diametrically magnetized magnets arrived, so the encoders are ready to test. I used AI to put together a minimal driver and then used the framework to tailor it the needs of my project. The magnets are glued to the axle of the motor casings and the AS5600 board sits on the chassis with hot glue about 3mm away. Readings from the sensor show that accurrasy and noise suppression would be improved if I move the magnet and chip closer together. This will be done in the next version of the CAD. Additionally, the main PCB doesnt have connection points for AS5600 power and GND (I'm honestly not sure how I forgot to add that) so I has to solder them directly to the ESP32. Next version will defenetly include those connections because the wiring is starting to feel a little excessive
 
 **Total time spent: 2 hours**
 
+# Nov 06: Encoder implementation and calculator updates
+
+I got the encoders working by just soldering them on to the the  power points of the main PCB and updated the main.c firmware to handle init and rotation tracking using the driver I made.
+
+
+I adjusted the LQR calculator python script to incorporate 4 state control and calculate the new K3 and K4 gains.
+
+I'm still in the process of tuning these values but it seems that these encoders will be able to kill a lot of the steady state error I was seeing before. 
+
+Once I can get this somewhat working, I will probably either call the project finished or start working on a cleaned up verion with the following chages to polish the project further:
+
+- Move magnets and encoder closer to gether in the CAD design to reduce encoder noise
+- Include wiring channels in the cad design to stop the robot from looking like a beehive
+- Adjust the CAD (battery placement) to have a lower cneter of gravity and resultingly as lower moment of inertia to reduce the load on the motors.
+- Update PCB to include all conncetion points (because I forgot encoder power) in places that make sense relative the the CAD 
+
+
+**Total time spent: 1 hours**
