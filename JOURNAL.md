@@ -224,21 +224,27 @@ The assembled PCB does not work as expected. When reading BMI320 (IMU) outputs, 
 
 Note: firmware issues are ruled out because the sensor worked just fine on my breakout board which was tested using the same driver and also a very similar schematic.
 
-Resoldered the chip and saw no difference so no idea wha the issue is
+Resoldered the chip and saw no difference so no idea what the issue is
 
+![alt text](Assets/PXL_20261213_233417642~2.jpg)
 
 **Total time spent: 2 hours**
 
 # Sep 21: Debugging the PCB & CAD updates
 
 
-Tested out the motor driver today and it works perfectly on the first try which is always great to see.
+Tested out the motor driver today and it works perfectly on the first try which is great to see.
 
 I have no idea what I did, but the BMI320 is now working flawlessly for absolutley no reason. Honestly worried it will just randomly break again tomorrow.
 
-Now I Just need to test the encoders and write a driver.
+Considering that it just started working overnight tells me that it was definetly a soldering issue and some environmental change in temperature or humidity fixed it.
+
+Now I Just need to test the encoders and write a driver for them
 
 But I will also first start to work towards 2 state LQR control based on the IMU readings (No encoders yet even though I have them on hand). I haven't ordered the diametric magnets yet.
+
+![alt text](Assets/image-23.png)
+
 
 **Total time spent: 1 hours**
 
@@ -246,33 +252,45 @@ But I will also first start to work towards 2 state LQR control based on the IMU
 
 Worked on getting the BMI320 driver integrated into the current firmware now that everything it working. I also found a good diametric magnet listing that is affordable and ordered them from digikey.
 
+![alt text](Assets/image-24.png)
+
 
 **Total time spent: 1 hours**
 
 # Oct 2: PCB fully working, CAD finished, 2-state LQR planning
 
-The PCB is now fully functional: BMI320, motor driver, and the rest all work on the final board. The CAD chassis is also done. I put the old PID firmware on the new design, but it doesn't balance and is hard to tune, which confirms my decision not to spend time on PID. The encoder PCBs are assembled, but I haven't written their driver yet. I spent the session learning the physics behind LQR so the first 2-state controller (θ, θ̇) rests on real understanding.
+The PCB is now fully functional: BMI320, motor driver, and the rest all work on the final board. The CAD chassis is also done. I put the old PID firmware on the new design, but it doesn't balance and is hard to tune, which confirms my decision not to spend time on PID. The encoder PCBs are assembled, but I haven't written their driver yet. I spent the session learning the physics behind LQR so the first 2-state controller actually makes logical sense
+
+![alt text](Assets/PXL_20261214_133427501.jpg)
 
 **Total time spent: 0.5 hours**
 
 
 # Oct 3: LQR firmware and telemetry update
 
-I wrote the new 2-state LQR firmware and updated the telemetry (`telemetry.c/.h` and the HTML dashboard) to match. I removed the PID items and kept every other display. I considered adding Q/R matrix tuning to the dashboard, but decided against it for now. K1 and K2 are compile-time constants, and the dashboard shows the control terms, the gains, and the target angle. The entire dashboard is ade with AI which I think is reasonable because its purley for debugging and doesnt serve a significant technical or functional purpouse.
+I wrote the new 2-state LQR firmware and updated the telemetry (`telemetry.c/.h` and the HTML dashboard) to match. I removed the PID items and kept every other display. I considered adding Q/R matrix tuning to the dashboard, but decided against it for now. K1 and K2 are compile-time constants, and the dashboard shows the control terms, the gains, and the target angle. The entire dashboard is mde with AI which I think is ethical because its purley for debugging and doesnt serve a significant technical or functional purpouse.
+
+
+![alt text](Assets/image-25.png)
+
 
 **Total time spent: 1 hours**
 
 
 # Oct 9: First 2-state LQR run on the robot
 
-The 2-state LQR is running on hardware. The dashboard shows control output pinned at ±1 with jitter around the target, and the robot can't recover from errors beyond about 15°. Not sure why but even after lots of tuning im havong problems and it struggles to balance for even a second.
+The 2-state LQR is running on hardware. The dashboard shows control output pinned at ±100% with jitter around the target, and the robot can't recover from errors beyond about 15°. Not sure why but even after lots of tuning im having problems and it struggles to balance for even a second.
+
+![alt text](Assets/PXL_20261005_010300500.jpg)
 
 **Total time spent: 1 hours**
 
 
 # Oct 10: LQR Gain tuning 
 
-With K_PWM = 0.13, the robot oscillates close to the target for about 1 s, then falls on larger errors. At K_PWM = 0.2 it oscillated harshly. The usable gain range looks narrow. It seems that the motors saturate vary early. This makes me want to belive that the motors may not be powerful enough but I will continue to look for other causes.
+With K_PWM = 0.13, the robot oscillates close to the target for about 1 s, then falls on larger errors. At K_PWM = 0.2 it oscillated harshly. The usable gain range looks narrow. It seems that the motors saturate very early. This makes me want to belive that the motors may not be powerful enough but I will continue to look for other causes.
+
+![alt text](Assets/image-26.png)
 
 **Total time spent: 0.5 hours**
 
@@ -281,33 +299,66 @@ With K_PWM = 0.13, the robot oscillates close to the target for about 1 s, then 
 
 Turns out there was a mistake in the firmware I wrote that uses the wrong axis of the gyro to calculate derivitave gains wheich means that there was basically 0 correction for angular acelleration. Switching it to the correct axis quickly showed to be one one of the key causes of poor balancing.
 
+Basicaly my code was using
+
+```cpp
+float err_dot = dev.gyro_x;
+```
+
+instead of gyro_y.
+
 I also hot glued the battery lower on the chassis to help with the issue of the motors saturated early because a lower COM means they have to do less work but react faster. To allow for this I also doubles the control loop rate to now run at 200hz.
 
+![alt text](Assets/PXL_20261101_204808069.jpg)
+
 I am still seing some problems in the form of what seems to be stady state error which I'm hoping the additon of wheel encoders and 4-state LQR will fix.
+
 
 **Total time spent: 0.5 hours**
 
 
 # Oct 22: Encoder driver creation and initial testing
 
-The diametrically magnetized magnets arrived, so the encoders are ready to test. I used AI to put together a minimal driver and then used the framework to tailor it the needs of my project. The magnets are glued to the axle of the motor casings and the AS5600 board sits on the chassis with hot glue about 3mm away. Readings from the sensor show that accurrasy and noise suppression would be improved if I move the magnet and chip closer together. This will be done in the next version of the CAD. Additionally, the main PCB doesnt have connection points for AS5600 power and GND (I'm honestly not sure how I forgot to add that) so I has to solder them directly to the ESP32. Next version will defenetly include those connections because the wiring is starting to feel a little excessive
+The diametrically magnetized magnets arrived, so the encoders are ready to test. I used AI to put together a minimal driver and then used the framework to tailor it the needs of my project. The magnets are glued to the axle of the motor casings and the AS5600 board sits on the chassis with hot glue about 3mm away. Readings from the sensor show that accurrasy and noise suppression would be improved if I move the magnet and chip closer together. This will be done in the next version of the CAD. Additionally, the main PCB doesnt have connection points for AS5600 power and GND (I'm honestly not sure how I forgot to add that) so I had to solder them directly to the ESP32. Next version will defenetly include those connections because the wiring is starting to feel a little excessive.
+
+![alt text](Assets/PXL_20261128_172531230.jpg)
 
 **Total time spent: 2 hours**
 
-# Nov 06: Encoder implementation and calculator updates
+# Nov 06: Encoder implementation and calculator updates + Whats next for this project
+
+
+![alt text](Assets/PXL_20261214_134848872.jpg)
 
 I got the encoders working by just soldering them on to the the  power points of the main PCB and updated the main.c firmware to handle init and rotation tracking using the driver I made.
 
 
 I adjusted the LQR calculator python script to incorporate 4 state control and calculate the new K3 and K4 gains.
 
+```python
+Q = np.diag([1/np.deg2rad(1.8)**2, 1/0.6**2, 1/X_TOL**2, 1/V_TOL**2])
+R = np.array([[1/U_MAX**2]])
+
+P = solve_continuous_are(A, B, Q, R)
+K = np.linalg.solve(R, B.T @ P)
+```
+
+Now returns 4 gains.
+
 I'm still in the process of tuning these values but it seems that these encoders will be able to kill a lot of the steady state error I was seeing before. 
 
 Once I can get this somewhat working, I will probably either call the project finished or start working on a cleaned up verion with the following chages to polish the project further:
 
+
+Turns out i was right to initially think that a higher center of mass was batter for balancing. However, moving the batttery lower did seem to help so i will look into it.
+Whats next
+- Move the battery to optimize COM and MOI.
 - Move magnets and encoder closer to gether in the CAD design to reduce encoder noise
+- Test and tune LQR further with these changes
+
+
+Just for polish (low priority)
 - Include wiring channels in the cad design to stop the robot from looking like a beehive
-- Adjust the CAD (battery placement) to have a lower cneter of gravity and resultingly as lower moment of inertia to reduce the load on the motors.
 - Update PCB to include all conncetion points (because I forgot encoder power) in places that make sense relative the the CAD 
 
 
