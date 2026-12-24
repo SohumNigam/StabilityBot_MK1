@@ -67,7 +67,7 @@
   <div class="card"><div class="label">pitch (last 10s)</div><canvas id="chart"></canvas></div>
   <div class="grid">
     <div class="card"><div class="label">error</div><span class="val" id="err">—</span><span class="unit">°</span></div>
-    <div class="card"><div class="label">motor</div><span class="val" id="motor">—</span><span class="unit">/255</span></div>
+    <div class="card"><div class="label">motor L / R</div><span class="val" id="motor">—</span><span class="unit">/255</span></div>
     <div class="card"><div class="label">control output (u)</div><span class="val" id="u">—</span></div>
     <div class="card"><div class="label">loop time</div><span class="val" id="dt">—</span><span class="unit"> ms</span></div>
   </div>
@@ -86,6 +86,9 @@
     <div class="label">control terms (−K·x)</div>
     <div class="row blue"><span>θ</span><span id="t1">—</span></div>
     <div class="row green"><span>θ̇</span><span id="t2">—</span></div>
+    <div class="row"><span>x</span><span id="t3">—</span></div>
+    <div class="row"><span>ẋ</span><span id="t4">—</span></div>
+    <div class="row"><span>yaw</span><span id="t5">—</span></div>
   </div>
   <div class="card"><div class="label">packets received</div><div class="val" id="pkts">0</div></div>
 </div>
@@ -97,6 +100,9 @@
     <div class="grid" style="text-align:center">
       <div><div class="label">K1 (θ)</div><div class="val blue" id="k1">—</div></div>
       <div><div class="label">K2 (θ̇)</div><div class="val green" id="k2">—</div></div>
+      <div><div class="label">K3 (x)</div><div class="val" id="k3">—</div></div>
+      <div><div class="label">K4 (ẋ)</div><div class="val" id="k4">—</div></div>
+      <div><div class="label">K5 (yaw)</div><div class="val" id="k5">—</div></div>
     </div>
   </div>
   <div class="card">
@@ -169,13 +175,14 @@ function handle(d) {
   $('pitch').textContent = pitch.toFixed(1) + '°';
   $('pitch').className = 'big ' + (a < 15 ? 'safe' : a < 40 ? 'warn' : 'danger');
   $('err').textContent = n(d.err).toFixed(1);
-  $('motor').textContent = n(d.speed);
+  $('motor').textContent = `${n(d.speed_l)} / ${n(d.speed_r)}`;
   $('u').textContent = n(d.offset).toFixed(2);
   $('dt').textContent = n(d.dt).toFixed(1);
   $('t1').textContent = n(d.t1).toFixed(2);
   $('t2').textContent = n(d.t2).toFixed(2);
+  for (const k of ['t3', 't4', 't5']) $(k).textContent = n(d[k]).toFixed(2);
   $('pkts').textContent = ++count;
-  if (Number.isFinite(d.k1) && Number.isFinite(d.k2)) { $('k1').textContent = d.k1.toFixed(3); $('k2').textContent = d.k2.toFixed(3); }
+  for (const k of ['k1', 'k2', 'k3', 'k4', 'k5']) if (Number.isFinite(d[k])) $(k).textContent = d[k].toFixed(3);
 
   const now = performance.now();
   history.push([now, pitch]);

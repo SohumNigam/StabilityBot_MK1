@@ -20,29 +20,29 @@ controller (θ, θ̇, x, ẋ) on hardware I designed myself.
 
 ## Photos
 
-Early prototype images
+### Early prototype images
 ![alt text](Assets/PXL_20260614_190938876.jpg)
 ![alt text](Assets/PXL_20260625_170037840.jpg)
 ![alt text](Assets/image-8.png)
 
+
+
+
+
+### Version 1 Assembly Images
+
+![alt text](Assets/PXL_20261005_010300500.jpg)
+
 Web interface on mobile. The web interface was created with AI as a quick way to validate the behavior I was observing and for much needed live tuning and debugging.
-![alt text](Assets/image-19.png)
+![alt text](Assets/image-25.png)
 
-
-
-Version 1 Assembly Images
-
-*To come*
 
 ## Demo Video
 
-This initial prototype version used PID to validate the hardware setup and learn about basic control theory. 
-
-![alt text](Assets/video.mp4)
 
 LQR Demo video
 
-*to come*
+![alt text](Assets/StabilityBot_LQR_Demo.mp4)
 
 ## PCB Schematics
 
@@ -80,6 +80,12 @@ The custom contactles magnetic rotary encoder schematic is below. Encoders will 
 
 ## Software Overview
 
+**External Python based LQR calculator**
+- Takes in measuments of robots mass, MOI, etc.
+- Creates matrices A & B for the state space model
+- Computes optimal gains K1-K4 
+
+
 **FreeRTOS control task**
 - Reads BMI320 (IMU) for angle and angular acceleration readings
 - Read encoder postion and rate of position change
@@ -89,7 +95,7 @@ The custom contactles magnetic rotary encoder schematic is below. Encoders will 
 **FreeRTOS web interface task**
 - Digital logging
 - Mobile control
-- Remote target angle
+- Remotely tuned target angle
 
 ## How to Assemble
 
@@ -104,7 +110,7 @@ The custom contactles magnetic rotary encoder schematic is below. Encoders will 
 1. Clone this repo into your ESP-IDF project directory
 2. Confirm your wiring matches the pin assignments in `main/`
 3. Build and flash with `idf.py build flash monitor`
-4. Connect to the robot's WebSocket using the IP and password that prints in the teminal after flashing. (you will have to turn off mobile data to connect)
+4. Connect to the robot's WebSocket using the IP and password that prints in the terminal after flashing. (you will have to turn off mobile data to connect)
 5. Tune the target angle by adjusting until "error" hovers around zero and "U" is positive and negative for roughly the same amount of time.
 
 

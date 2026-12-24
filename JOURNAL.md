@@ -363,3 +363,21 @@ Just for polish (low priority)
 
 
 **Total time spent: 1 hours**
+
+
+
+
+# Dec 14: IT WORKED
+
+I hot glued the battery as high as i could on the chassis to raise the cnetr of mass and the took some time to start tunung the LQR gains.
+
+I noticed that the robot seemed to balance well close to target but whe it drifted off the error just compounded and is couldn' recover.
+
+I tried to fix this by raising the K3 (positonal error) gain, but the issue got worse.
+
+This was a tell tale symptom that the encoders were actually doing the opposite of what they were supposed to so i swapped their control signes and it started balancing.
+
+The robot can now balance easily for 30+ seconds, albeit it oscilates slowly around the target meaning i likley need to raise K4(positional acelleration).
+
+![alt text](Assets/StabilityBot_LQR_Demo.mp4)
+

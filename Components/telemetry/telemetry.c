@@ -87,13 +87,18 @@ void ws_broadcast_telemetry(void) {
     t.pitch = fin(t.pitch); t.err = fin(t.err); t.total_offset = fin(t.total_offset);
     t.dt_ms = fin(t.dt_ms); t.term1 = fin(t.term1); t.term2 = fin(t.term2);
     t.k1 = fin(t.k1); t.k2 = fin(t.k2);
+    t.term3 = fin(t.term3); t.term4 = fin(t.term4); t.term5 = fin(t.term5);
+    t.k3 = fin(t.k3); t.k4 = fin(t.k4); t.k5 = fin(t.k5);
 
-    char buf[256];
+    char buf[512];
     int len = snprintf(buf, sizeof(buf),
-        "{\"pitch\":%.2f,\"err\":%.2f,\"offset\":%.2f,\"speed\":%d,\"dt\":%.2f,"
-        "\"target\":%.2f,\"t1\":%.3f,\"t2\":%.3f,\"k1\":%.4f,\"k2\":%.4f}",
-        t.pitch, t.err, t.total_offset, t.motor_speed, t.dt_ms,
-        target_angle, t.term1, t.term2, t.k1, t.k2);
+        "{\"pitch\":%.2f,\"err\":%.2f,\"offset\":%.2f,\"speed_l\":%d,\"speed_r\":%d,\"dt\":%.2f,"
+        "\"target\":%.2f,\"t1\":%.3f,\"t2\":%.3f,\"t3\":%.3f,\"t4\":%.3f,\"t5\":%.3f,"
+        "\"k1\":%.4f,\"k2\":%.4f,\"k3\":%.4f,\"k4\":%.4f,\"k5\":%.4f}",
+        t.pitch, t.err, t.total_offset, t.motor_speed_l, t.motor_speed_r, t.dt_ms,
+        target_angle, t.term1, t.term2, t.term3, t.term4, t.term5,
+        t.k1, t.k2, t.k3, t.k4, t.k5);
+    if (len < 0 || len >= (int)sizeof(buf)) return;   // never send a truncated packet
 
     httpd_ws_frame_t frame = {
         .type    = HTTPD_WS_TYPE_TEXT,
